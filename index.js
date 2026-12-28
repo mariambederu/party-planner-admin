@@ -1,6 +1,6 @@
 // === Constants ===
 const BASE = "https://fsa-crud-2aa9294fe819.herokuapp.com/api";
-const COHORT = ""; // Make sure to change this!
+const COHORT = "/2109-CPU-RM-WEB-PT";  // Make sure to change this!
 const API = BASE + COHORT;
 
 // === State ===
@@ -21,7 +21,7 @@ async function getParties() {
   }
 }
 
-/** Updates state with a single party from the API */
+/** Updates state wiath a single party from the API */
 async function getParty(id) {
   try {
     const response = await fetch(API + "/events/" + id);
@@ -57,18 +57,51 @@ async function getGuests() {
   }
 }
 
+/** Creates a party */
+async function addParty(party) {
+  try {
+    await fetch(API + "/events", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(party),
+    });
+    await getParties();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+/** Deletes a party from the API */
+async function deleteParty(id) {
+  try {
+    await fetch(API + "/events/" + id, {
+      method: "DELETE",
+    });
+    selectedParty = undefined;
+    await getParties();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+
 // === Components ===
 
 /** Party name that shows more details about the party when clicked */
-function PartyListItem(party) {
-  const $li = document.createElement("li");
+function PartyListItem(party) { //Defines a reusable UI component function that accepts a party object (like id and name).
+  const $li = document.createElement("li"); //Creates a new, empty <li> (list item) DOM element in memory. 
 
-  if (party.id === selectedParty?.id) {
-    $li.classList.add("selected");
+  if (party.id === selectedParty?.id) { //Checks if this specific party matches a globally tracked selectedParty. The ?. 
+                                       //operator is optional chaining, which prevents errors if selectedParty is undefined.
+    $li.classList.add("selected"); //If the IDs match, it adds the CSS class "selected" to the <li> 
+                                  //so it can be visually styled differently (e.g., highlighted).
   }
 
+  //Injects an anchor (<a>) tag inside the list itegit m displaying the party's name. 
   $li.innerHTML = `
-    <a href="#selected">${party.name}</a>
+    <a href="#selected">${party.name}</a> 
   `;
   $li.addEventListener("click", () => getParty(party.id));
   return $li;
@@ -101,9 +134,13 @@ function SelectedParty() {
     </time>
     <address>${selectedParty.location}</address>
     <p>${selectedParty.description}</p>
+    <button>Delete Party</button>
     <GuestList></GuestList>
   `;
   $party.querySelector("GuestList").replaceWith(GuestList());
+
+  const $delete = $party.querySelector("button");
+  $delete.addEventListener("click", () => deleteParty(selectedParty.id));
 
   return $party;
 }
@@ -128,6 +165,42 @@ function GuestList() {
   return $ul;
 }
 
+/** Form for a new party */
+function NewPartyForm() {
+  const $form = document.createElement("form");
+  $form.innerHTML = `
+    <label>
+      Name
+      <input name="name" required />
+    </label>
+    <label>
+      Description
+      <input name="description" required />
+    </label>
+    <label>
+      Date
+      <input name="date" type="date" required />
+    </label>
+    <label>
+      Location
+      <input name="location" required />
+    </label>
+    <button>Add party</button>
+  `;
+  $form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const data = new FormData($form);
+    const date = new Date(data.get("date")).toISOString();
+    addParty({
+      name: data.get("name"),
+      description: data.get("description"),
+      date,
+      location: data.get("location"),
+    });
+  });
+
+  return $form;
+}
 // === Render ===
 function render() {
   const $app = document.querySelector("#app");
@@ -137,6 +210,8 @@ function render() {
       <section>
         <h2>Upcoming Parties</h2>
         <PartyList></PartyList>
+        <h3>Add a new party</h3>
+        <NewPartyForm></NewPartyForm>
       </section>
       <section id="selected">
         <h2>Party Details</h2>
@@ -146,6 +221,7 @@ function render() {
   `;
 
   $app.querySelector("PartyList").replaceWith(PartyList());
+  $app.querySelector("NewPartyForm").replaceWith(NewPartyForm());
   $app.querySelector("SelectedParty").replaceWith(SelectedParty());
 }
 
